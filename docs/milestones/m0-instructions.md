@@ -326,6 +326,8 @@ ls -a                            # .python-version  .venv  pyproject.toml  uv.lo
 
 > `uv.lock` is your `pnpm-lock.yaml`. Commit it. `uv sync` installs exactly what it says; `uv sync --locked` (used in CI) fails if `pyproject.toml` and `uv.lock` disagree.
 
+> **Point your editor at the venv now.** VS Code and Cursor don't look for `.venv` inside a subfolder, so imports like `pydantic_settings` show as "could not be resolved" (basedpyright / Pylance `reportMissingImports`) even though `uv run` works. Run `Cmd+Shift+P` → **Python: Select Interpreter** → **Enter interpreter path…** → `fastapi_backend/.venv/bin/python`, then do [step 28](#step-28--optional-vs-code-settings-for-a-monorepo) right away so the setting is saved for the repo.
+
 ### Step 6 — Configure ruff, mypy and pytest in `pyproject.toml`
 
 Python tools read their config from `[tool.<name>]` sections in `pyproject.toml`, so there are no separate dotfiles. Open `pyproject.toml`. The top should already look like this (versions may be newer):
@@ -1633,6 +1635,7 @@ VS Code won't find a venv inside a subfolder on its own. Create `.vscode/setting
 {
   "python.defaultInterpreterPath": "${workspaceFolder}/fastapi_backend/.venv/bin/python",
   "python.analysis.extraPaths": ["${workspaceFolder}/fastapi_backend"],
+  "basedpyright.analysis.extraPaths": ["${workspaceFolder}/fastapi_backend"],
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": true,
