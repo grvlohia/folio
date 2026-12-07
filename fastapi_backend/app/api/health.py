@@ -5,9 +5,6 @@ from pydantic import BaseModel
 
 from app.api.deps import SettingsDep
 
-
-
-
 router = APIRouter(tags=["health"])
 
 
@@ -16,6 +13,7 @@ class HealthResponse(BaseModel):
     service: str
     version: str
     environment: str
+
 
 class ReadinessResponse(BaseModel):
     status: Literal["ready", "not_ready"]
@@ -29,8 +27,9 @@ async def healthz(settings: SettingsDep) -> HealthResponse:
         status="ok",
         service=settings.app_name,
         version=settings.app_version,
-        environment=settings.environment
+        environment=settings.environment,
     )
+
 
 @router.get("/readyz")
 async def readyz() -> ReadinessResponse:
