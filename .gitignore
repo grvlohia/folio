@@ -1,0 +1,30 @@
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# --- Python (fastapi_backend) ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Node (nextjs-frontend has its own .gitignore too) ---
+node_modules/
+
+# --- Terraform (from M4) ---
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
