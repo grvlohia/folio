@@ -5,6 +5,7 @@
 > **Time:** about 1 week at 8–10 h. Parts A–D are about 5 h; Parts E–G are about 3 h.
 >
 > **Done when:**
+>
 > 1. `uv run fastapi dev` plus `pnpm dev` shows **"API healthy"** in the browser.
 > 2. CI is green on GitHub.
 > 3. Renaming a response field in Python breaks the TypeScript build.
@@ -402,15 +403,15 @@ markers = ["slow: tests that take more than a second (deselect with -m 'not slow
 
 Why each setting:
 
-- **`[tool.uv] package = false`**: Folio is an application, not a library you publish. uv won't try to build or install it as a package; `app` is imported straight from the folder.
+- `**[tool.uv] package = false**`: Folio is an application, not a library you publish. uv won't try to build or install it as a package; `app` is imported straight from the folder.
 - **ruff `select`**: ruff enables only `E` and `F` by default. This list adds rules that catch real bugs. Two matter for this course:
   - `ASYNC` flags blocking calls such as `time.sleep()` inside `async def`. That is the exact mistake the M1 async lab is about.
   - `FAST` holds FastAPI-specific rules: use `Annotated` for dependencies (`FAST002`), and don't repeat `response_model=` when the return annotation already says it (`FAST001`).
-- **`known-first-party`**: tells the import sorter that `app` and `commands` are your code, so they sort into their own block after third-party imports.
+- `**known-first-party**`: tells the import sorter that `app` and `commands` are your code, so they sort into their own block after third-party imports.
 - **mypy `strict = true` on `app/`**: the plan asks for strict mode on `app/`. Strict means every function needs type hints, no implicit `Any`, and no untyped calls. Tests stay unchecked to keep them quick to write.
-- **`pydantic.mypy` plugin**: teaches mypy how Pydantic builds `__init__` from fields. Without it, `Settings(app_name=1)` would not be flagged.
+- `**pydantic.mypy` plugin**: teaches mypy how Pydantic builds `__init__` from fields. Without it, `Settings(app_name=1)` would not be flagged.
 - **pytest `pythonpath = ["."]`**: puts `fastapi_backend/` on `sys.path`, so `from app.main import create_app` works in tests.
-- **`--strict-markers --strict-config`**: a typo in a marker name or a config key becomes an error rather than being silently ignored.
+- `**--strict-markers --strict-config**`: a typo in a marker name or a config key becomes an error rather than being silently ignored.
 
 Sync once more (adding config sections changes nothing in the lockfile, but this confirms the file still parses):
 
@@ -478,11 +479,11 @@ def get_settings() -> Settings:
 How it works:
 
 - **Lookup order** for each field: an explicit keyword argument, then an environment variable, then the `.env` file, then the default. Matching is case-insensitive: the field `app_name` reads `APP_NAME`.
-- **`Literal[...]`** validates at startup. `ENVIRONMENT=staging` crashes the app immediately with a clear error instead of misbehaving later. This is the Zod-for-env pattern.
-- **`list[str]` from an env var** must be JSON: `CORS_ORIGINS=["http://localhost:3000"]`. pydantic-settings parses complex types as JSON.
-- **`extra="ignore"`**: unknown keys in `.env` don't crash the app. That helps when the file is shared with other tools.
+- `**Literal[...]**` validates at startup. `ENVIRONMENT=staging` crashes the app immediately with a clear error instead of misbehaving later. This is the Zod-for-env pattern.
+- `**list[str]` from an env var** must be JSON: `CORS_ORIGINS=["http://localhost:3000"]`. pydantic-settings parses complex types as JSON.
+- `**extra="ignore"**`: unknown keys in `.env` don't crash the app. That helps when the file is shared with other tools.
 - **Every field has a default**, so the app (and CI) starts with no `.env` at all. Secrets such as `JWT_SECRET` in M2 will have **no** default, so a missing secret fails fast.
-- **`@lru_cache`** makes `get_settings()` a lazy singleton: the first call reads env and `.env`, later calls return the same object. In tests you can reset it with `get_settings.cache_clear()`.
+- `**@lru_cache**` makes `get_settings()` a lazy singleton: the first call reads env and `.env`, later calls return the same object. In tests you can reset it with `get_settings.cache_clear()`.
 
 > Why a function and not a module-level `settings = Settings()` as in the template? A module-level object is built at import time, so tests can't change env vars before it exists. A function lets you build it on demand and swap it with `dependency_overrides` (step 13).
 
@@ -598,9 +599,9 @@ Things to notice:
 
 - **Liveness vs readiness.** `/healthz` answers "is the process alive?" and must never touch the database. If it did, a database blip would make ECS restart every API container (M9, M10). `/readyz` answers "can I take traffic right now?" and will check Postgres and Redis.
 - **The return annotation is the response model.** FastAPI reads `-> HealthResponse` to validate the output, filter extra fields and document it in OpenAPI. Writing `response_model=HealthResponse` as well is redundant, and ruff's `FAST001` will flag it.
-- **`Literal["ok"]`** becomes `status: "ok"` in TypeScript, not just `string`. The frontend gets an exact type.
+- `**Literal["ok"]**` becomes `status: "ok"` in TypeScript, not just `string`. The frontend gets an exact type.
 - **The docstring** becomes the endpoint description in `/docs`.
-- **`async def` vs `def`.** These handlers do no blocking I/O, so `async def` runs them directly on the event loop. A plain `def` would be sent to the threadpool, which is pointless overhead here. You will measure the difference in M1's async lab.
+- `**async def` vs `def`.** These handlers do no blocking I/O, so `async def` runs them directly on the event loop. A plain `def` would be sent to the threadpool, which is pointless overhead here. You will measure the difference in M1's async lab.
 
 ### Step 12 — Router aggregation: `app/api/router.py`
 
@@ -681,16 +682,16 @@ app = create_app()
 
 Line by line:
 
-- **`lifespan`** replaces the deprecated `@app.on_event("startup")` and `("shutdown")`. It is one async context manager: code before `yield` is startup, code after is shutdown. Anything you create before `yield` (a DB engine, a model) is guaranteed to be cleaned up after it. M1, M6 and M9 fill this in.
-- **`create_app(settings=None)`**: a factory, so tests can build a fresh app with custom settings and no shared state between tests.
-- **`app.state.settings`**: a place to hang process-wide objects. The lifespan reads settings from here.
-- **`app.dependency_overrides[get_settings] = lambda: settings`** ties things together. Without it, `create_app(test_settings)` would configure CORS with `test_settings`, while routes using `SettingsDep` would still call the global `get_settings()` and see different values.
-- **`openapi_url=settings.openapi_url or None`**: `OPENAPI_URL=""` turns into `None`, which disables `/openapi.json`, `/docs` and `/redoc`. You might do that in prod.
-- **`CORSMiddleware`**:
+- `**lifespan**` replaces the deprecated `@app.on_event("startup")` and `("shutdown")`. It is one async context manager: code before `yield` is startup, code after is shutdown. Anything you create before `yield` (a DB engine, a model) is guaranteed to be cleaned up after it. M1, M6 and M9 fill this in.
+- `**create_app(settings=None)**`: a factory, so tests can build a fresh app with custom settings and no shared state between tests.
+- `**app.state.settings**`: a place to hang process-wide objects. The lifespan reads settings from here.
+- `**app.dependency_overrides[get_settings] = lambda: settings**` ties things together. Without it, `create_app(test_settings)` would configure CORS with `test_settings`, while routes using `SettingsDep` would still call the global `get_settings()` and see different values.
+- `**openapi_url=settings.openapi_url or None**`: `OPENAPI_URL=""` turns into `None`, which disables `/openapi.json`, `/docs` and `/redoc`. You might do that in prod.
+- `**CORSMiddleware**`:
   - `allow_origins=["http://localhost:3000"]` is an exact allow-list. Never use `["*"]` together with `allow_credentials=True`; browsers reject that combination anyway.
   - `allow_credentials=True` is needed in M2 for the refresh-token cookie.
   - `allow_methods` and `allow_headers` are wide open for now; M3 narrows them.
-- **`app = create_app()` at module level**: the `fastapi` CLI and Uvicorn need an importable `app` object. Tests ignore it and call `create_app()` themselves.
+- `**app = create_app()` at module level**: the `fastapi` CLI and Uvicorn need an importable `app` object. Tests ignore it and call `create_app()` themselves.
 
 ### Step 14 — Run, lint, type-check and test the backend
 
@@ -794,9 +795,9 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 How the fixtures fit together:
 
 - pytest injects fixtures **by parameter name**. `client` asks for `app`, which asks for `settings`. A test that asks for `client` gets the whole chain built for it, fresh for each test.
-- **`ASGITransport`** calls the ASGI app in memory, with no network or port. It's the supertest of FastAPI.
-- **`ASGITransport` does not run the lifespan.** That's fine today because the lifespan only logs. In M2, when the lifespan creates the DB engine, you will wrap the app in `asgi_lifespan.LifespanManager`, as the plan says.
-- **`yield` in a fixture**: code after `yield` is teardown (`afterEach`). Here the `async with` closes the client.
+- `**ASGITransport**` calls the ASGI app in memory, with no network or port. It's the supertest of FastAPI.
+- `**ASGITransport` does not run the lifespan.** That's fine today because the lifespan only logs. In M2, when the lifespan creates the DB engine, you will wrap the app in `asgi_lifespan.LifespanManager`, as the plan says.
+- `**yield` in a fixture**: code after `yield` is teardown (`afterEach`). Here the `async with` closes the client.
 
 `tests/test_health.py`:
 
@@ -974,18 +975,16 @@ cat package.json
 
 Notes on generated files:
 
-- **`package.json` → `"packageManager": "pnpm@x.y.z"`**: pins pnpm. CI reads this field (step 29).
-- **`pnpm-workspace.yaml`** contains an `allowBuilds:` list (for example `sharp`, `unrs-resolver`). Recent pnpm versions don't run dependency install scripts unless approved. If pnpm ever warns about "ignored build scripts", run `pnpm approve-builds`.
-- **`next.config.ts`** may contain `cacheComponents: true` and Turbopack settings, depending on the current defaults. Leave them as they are.
-- **`AGENTS.md`** holds hints for coding agents about current Next.js APIs. Keep it or delete it.
-- **`.gitignore`** contains `.env*`, which would also hide `.env.example`. Fix that now by adding this to the end of `nextjs-frontend/.gitignore`:
-
+- `**package.json` → `"packageManager": "pnpm@x.y.z"**`: pins pnpm. CI reads this field (step 29).
+- `**pnpm-workspace.yaml**` contains an `allowBuilds:` list (for example `sharp`, `unrs-resolver`). Recent pnpm versions don't run dependency install scripts unless approved. If pnpm ever warns about "ignored build scripts", run `pnpm approve-builds`.
+- `**next.config.ts**` may contain `cacheComponents: true` and Turbopack settings, depending on the current defaults. Leave them as they are.
+- `**AGENTS.md**` holds hints for coding agents about current Next.js APIs. Keep it or delete it.
+- `**.gitignore**` contains `.env*`, which would also hide `.env.example`. Fix that now by adding this to the end of `nextjs-frontend/.gitignore`:
   ```gitignore
 
   # Keep the example env file in git
   !.env.example
   ```
-
 - You may see `✗ unmet peer eslint` from `eslint-plugin-import` (pulled in by `eslint-config-next`). It comes from upstream and is harmless; lint still runs.
 
 Pin the Node version for yourself and for CI:
@@ -1301,10 +1300,10 @@ export function ApiStatus() {
 }
 ```
 
-- **`"use client"`**: in the App Router, components are Server Components by default and run only on the server. This one needs `useEffect` and must run in the browser, so it opts in.
-- **`openapi-fetch` returns `{ data, error, response }`** and never throws for HTTP errors. It throws only for network failures, and a CORS block is one of those.
-- **`data?.status === "ok"`**: `data.status` is typed as `"ok"`. That comparison is the line that will break when you rename the field in step 25.
-- **`AbortController` and the cleanup function**: in dev, React Strict Mode mounts, unmounts and remounts every component to surface missing cleanup. The first request is aborted, and the `aborted` check stops it from showing a false error.
+- `**"use client"**`: in the App Router, components are Server Components by default and run only on the server. This one needs `useEffect` and must run in the browser, so it opts in.
+- `**openapi-fetch` returns `{ data, error, response }**` and never throws for HTTP errors. It throws only for network failures, and a CORS block is one of those.
+- `**data?.status === "ok"**`: `data.status` is typed as `"ok"`. That comparison is the line that will break when you rename the field in step 25.
+- `**AbortController` and the cleanup function**: in dev, React Strict Mode mounts, unmounts and remounts every component to surface missing cleanup. The first request is aborted, and the `aborted` check stops it from showing a false error.
 - **A discriminated union for state** (`kind: ...`) makes impossible states impossible: you can't have `health` while loading.
 
 ### Step 23 — The page: `app/page.tsx`
@@ -1365,30 +1364,22 @@ Open DevTools → Network, reload, and click the `healthz` request. In the respo
 #### Try on purpose: CORS is enforced by browsers, not servers
 
 1. Stop the API. In `fastapi_backend/.env`, change the origin to a port you don't use:
-
    ```dotenv
-   CORS_ORIGINS=["http://localhost:3001"]
+    CORS_ORIGINS=["http://localhost:3001"]
    ```
-
 2. Restart the API and reload http://localhost:3000. The page shows **"API unreachable: Failed to fetch"**. The DevTools console says something like:
-
    ```text
-   Access to fetch at 'http://localhost:8000/healthz' from origin 'http://localhost:3000'
-   has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present...
+    Access to fetch at 'http://localhost:8000/healthz' from origin 'http://localhost:3000'
+    has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present...
    ```
-
 3. Look at the Network tab: the request **was sent** and the server **returned 200**. Check the API logs too: `GET /healthz 200`. The browser received the response and refused to hand it to your JavaScript.
-
 4. Now use curl, which ignores CORS:
-
    ```bash
-   curl -i -H "Origin: http://localhost:3000" http://localhost:8000/healthz
+    curl -i -H "Origin: http://localhost:3000" http://localhost:8000/healthz
    ```
 
-   You get `200` and the full JSON body, just without an `access-control-allow-origin` header. curl doesn't care.
-
+    You get `200` and the full JSON body, just without an `access-control-allow-origin` header. curl doesn't care.
 5. **Conclusion for your notes:** CORS protects *users' browsers* from pages on other sites reading responses with the user's cookies. It does **not** protect your API from scripts, curl or other servers. Authentication (M2) and authorisation (M3) do that.
-
 6. Restore `CORS_ORIGINS=["http://localhost:3000"]` and restart. The page shows "API healthy" again. Your `tests/test_cors.py` encodes exactly this behaviour.
 
 > Why no preflight `OPTIONS` request in the Network tab? A `GET` with no custom headers is a "simple request", so the browser sends it directly. In M2, `Authorization: Bearer ...` makes every call non-simple, and you will see an `OPTIONS` preflight before each one.
@@ -1397,21 +1388,17 @@ Open DevTools → Network, reload, and click the `healthz` request. In the respo
 
 1. In `fastapi_backend/app/api/health.py`, rename the field `status` → `state` in `HealthResponse`, and `status="ok"` → `state="ok"` in `healthz()`.
 2. Regenerate the contract (from the repo root):
-
    ```bash
-   (cd fastapi_backend && uv run python -m commands.generate_openapi)
-   (cd nextjs-frontend && pnpm generate:api && pnpm typecheck)
+    (cd fastapi_backend && uv run python -m commands.generate_openapi)
+    (cd nextjs-frontend && pnpm generate:api && pnpm typecheck)
    ```
-
 3. `tsc` fails:
-
    ```text
-   components/api-status.tsx(22,19): error TS2339: Property 'status' does not exist on type
-   '{ state: "ok"; service: string; version: string; environment: string; }'.
+    components/api-status.tsx(22,19): error TS2339: Property 'status' does not exist on type
+    '{ state: "ok"; service: string; version: string; environment: string; }'.
    ```
 
-   `pnpm build` fails the same way.
-
+    `pnpm build` fails the same way.
 4. Run `git diff nextjs-frontend/openapi.json`. The API change is visible as a reviewable diff. That's the point of committing the schema.
 5. Revert the rename (`git checkout fastapi_backend/app/api/health.py`), regenerate both files again, and confirm `pnpm typecheck` passes.
 
@@ -1605,11 +1592,11 @@ repos:
 
 How it works:
 
-- **`repo: local` + `language: system`**: run a command already on your machine instead of letting pre-commit download its own copy. `uv run --directory fastapi_backend ruff` uses the ruff pinned in `uv.lock`, the same one CI uses.
-- **`files:`** is a regex on staged paths. A hook runs only if a matching file is staged, so a CSS-only commit skips mypy.
-- **`pass_filenames: false`**: run on the whole app, not only the staged files. mypy and tsc need the whole project anyway.
+- `**repo: local` + `language: system**`: run a command already on your machine instead of letting pre-commit download its own copy. `uv run --directory fastapi_backend ruff` uses the ruff pinned in `uv.lock`, the same one CI uses.
+- `**files:**` is a regex on staged paths. A hook runs only if a matching file is staged, so a CSS-only commit skips mypy.
+- `**pass_filenames: false**`: run on the whole app, not only the staged files. mypy and tsc need the whole project anyway.
 - **Hooks that modify files** (ruff `--fix`, ruff format, prettier, `openapi-contract`) make the commit **fail** with "files were modified by this hook". That's intended: review the changes, `git add` them, and commit again.
-- **`check-yaml --allow-multiple-documents`**: recent pnpm versions write `pnpm-lock.yaml` as several YAML documents in one file. Without the flag, the hook fails on the lockfile.
+- `**check-yaml --allow-multiple-documents**`: recent pnpm versions write `pnpm-lock.yaml` as several YAML documents in one file. Without the flag, the hook fails on the lockfile.
 
 Install and run once on everything:
 
@@ -1807,12 +1794,12 @@ jobs:
 Why it is built like this:
 
 - **Three parallel jobs.** Backend and frontend checks don't depend on each other, so they run side by side. Total time is the slowest job, about 1–2 minutes.
-- **`contract`** is what makes "renaming a Python field breaks the TS build" true in CI, even if someone skipped the pre-commit hook. It regenerates the contract from Python. If the committed files differ, someone forgot `make openapi`. Then it type-checks the frontend against the fresh types.
-- **`uv sync --locked`** fails if `uv.lock` is out of date with `pyproject.toml` (like `pnpm install --frozen-lockfile`).
+- `**contract**` is what makes "renaming a Python field breaks the TS build" true in CI, even if someone skipped the pre-commit hook. It regenerates the contract from Python. If the committed files differ, someone forgot `make openapi`. Then it type-checks the frontend against the fresh types.
+- `**uv sync --locked**` fails if `uv.lock` is out of date with `pyproject.toml` (like `pnpm install --frozen-lockfile`).
 - **uv installs Python 3.13** from `.python-version`; no `setup-python` step is needed.
-- **`pnpm/action-setup` before `setup-node`**: setup-node's pnpm cache needs pnpm to exist first.
-- **`on: push` only**: a PR from a branch in the same repo already shows the push run's checks, so adding `pull_request` would run everything twice. In M11 you add a `pull_request` workflow for `terraform plan`.
-- **`permissions: contents: read`**: least privilege for the built-in `GITHUB_TOKEN`. M11 adds `id-token: write` for AWS OIDC.
+- `**pnpm/action-setup` before `setup-node**`: setup-node's pnpm cache needs pnpm to exist first.
+- `**on: push` only**: a PR from a branch in the same repo already shows the push run's checks, so adding `pull_request` would run everything twice. In M11 you add a `pull_request` workflow for `terraform plan`.
+- `**permissions: contents: read**`: least privilege for the built-in `GITHUB_TOKEN`. M11 adds `id-token: write` for AWS OIDC.
 - **Version pins.** `actions/checkout@v7`, `actions/setup-node@v7` and `pnpm/action-setup@v6` are floating major tags. `astral-sh/setup-uv` doesn't publish floating major tags, so it's pinned to a full version. Check each action's releases page when you start a new milestone.
 
 **Commit and push:**
@@ -1858,7 +1845,7 @@ M0 made two real decisions. Write them in your own words. Suggested content:
 
 `docs/adr/0001-monorepo-layout.md`:
 
-- **Context:** the plan suggests `apps/api` and `apps/web`; the nextjs-fastapi-template uses `fastapi_backend/` and `nextjs-frontend/` with a root Makefile. The options were `apps/*`, a separate repo per app, or the template's layout.
+- **Context:** the plan suggests `apps/api` and `apps/web`; the nextjs-fastapi-template uses `fastapi_backend/` and `nextjs-frontend/` with a root Makefile. The options were `apps/`*, a separate repo per app, or the template's layout.
 - **Decision:** one repo, two sibling apps named like the template, each with its own package manager (uv and pnpm), glued by a root Makefile, pre-commit and CI. No JS or Python workspace tooling (Turborepo, uv workspaces).
 - **Consequences:** one PR can change API and UI together, and the contract check works. Each app's tooling stays standard. Every command needs `cd <app>`, which the Makefile hides.
 - **Revisit when:** a second Python service or a shared TS package appears (uv workspace or pnpm workspace).
@@ -1874,7 +1861,7 @@ M0 made two real decisions. Write them in your own words. Suggested content:
 
 Replace the one-liner with something like:
 
-````markdown
+```markdown
 # Folio
 
 Multi-tenant "chat with your documents": FastAPI + Next.js + Terraform on AWS.
@@ -1918,7 +1905,7 @@ Open http://localhost:3000. You should see "API healthy".
 | Tag | Milestone |
 | --- | --- |
 | `m0` | Toolchain and walking skeleton |
-````
+```
 
 **Fresh-clone test (important).** Prove the README works on a clean checkout:
 
@@ -2009,6 +1996,7 @@ New projects then start with `gh repo create my-new-thing --template <you>/pytho
 Run through this before calling M0 done.
 
 **Behaviour**
+
 - [ ] `make dev` → http://localhost:3000 shows **"API healthy"** with service, version and environment.
 - [ ] API logs show `startup: …` on boot and `shutdown: …` on `Ctrl-C`.
 - [ ] `curl localhost:8000/healthz` and `/readyz` return the expected JSON; `/docs` works.
@@ -2016,6 +2004,7 @@ Run through this before calling M0 done.
 - [ ] Rename experiment done: `status` → `state` made `pnpm typecheck` fail; reverted.
 
 **Quality gates**
+
 - [ ] `make check` passes locally (ruff, ruff format, mypy strict, eslint, prettier, tsc, 10 pytest tests).
 - [ ] `pnpm build` passes.
 - [ ] `uv run pre-commit run --all-files` → all `Passed`.
@@ -2023,6 +2012,7 @@ Run through this before calling M0 done.
 - [ ] Contract experiment: a stale `openapi.json` made the `contract` job fail.
 
 **Repo hygiene**
+
 - [ ] `.env`, `.env.local`, `.venv/`, `node_modules/` are **not** in git; both `.env.example` files **are**.
 - [ ] `uv.lock`, `pnpm-lock.yaml`, `openapi.json` and `lib/api/schema.d.ts` **are** committed.
 - [ ] Fresh-clone test passed.
@@ -2031,6 +2021,7 @@ Run through this before calling M0 done.
 - [ ] `python-service-template` repo created and marked as a template.
 
 **Can you explain…** (say it out loud or write it in the PR description)
+
 - [ ] why `get_settings()` is wrapped in `lru_cache`, and why tests pass `_env_file=None`?
 - [ ] what runs before and after `yield` in the lifespan, and why `ASGITransport` skips it?
 - [ ] why `/healthz` must never check the database?
