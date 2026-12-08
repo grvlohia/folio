@@ -1,4 +1,16 @@
 {
-  "python.terminal.useEnvFile": true,
   "python.defaultInterpreterPath": "${workspaceFolder}/fastapi_backend/.venv/bin/python",
+  "python.analysis.extraPaths": ["${workspaceFolder}/fastapi_backend"],
+  "basedpyright.analysis.extraPaths": ["${workspaceFolder}/fastapi_backend"],
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": { "source.organizeImports.ruff": "explicit" }
+  },
+  "[typescript][typescriptreact][javascript][json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "eslint.workingDirectories": ["nextjs-frontend"],
+  "mypy-type-checker.cwd": "${workspaceFolder}/fastapi_backend"
 }
