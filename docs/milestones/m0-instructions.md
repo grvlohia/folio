@@ -404,13 +404,13 @@ markers = ["slow: tests that take more than a second (deselect with -m 'not slow
 Why each setting:
 
 - `**[tool.uv] package = false**`: Folio is an application, not a library you publish. uv won't try to build or install it as a package; `app` is imported straight from the folder.
-- **ruff `select`**: ruff enables only `E` and `F` by default. This list adds rules that catch real bugs. Two matter for this course:
+- **ruff** `select`: ruff enables only `E` and `F` by default. This list adds rules that catch real bugs. Two matter for this course:
   - `ASYNC` flags blocking calls such as `time.sleep()` inside `async def`. That is the exact mistake the M1 async lab is about.
   - `FAST` holds FastAPI-specific rules: use `Annotated` for dependencies (`FAST002`), and don't repeat `response_model=` when the return annotation already says it (`FAST001`).
 - `**known-first-party**`: tells the import sorter that `app` and `commands` are your code, so they sort into their own block after third-party imports.
-- **mypy `strict = true` on `app/`**: the plan asks for strict mode on `app/`. Strict means every function needs type hints, no implicit `Any`, and no untyped calls. Tests stay unchecked to keep them quick to write.
+- **mypy** `strict = true` **on** `app/`: the plan asks for strict mode on `app/`. Strict means every function needs type hints, no implicit `Any`, and no untyped calls. Tests stay unchecked to keep them quick to write.
 - `**pydantic.mypy` plugin**: teaches mypy how Pydantic builds `__init__` from fields. Without it, `Settings(app_name=1)` would not be flagged.
-- **pytest `pythonpath = ["."]`**: puts `fastapi_backend/` on `sys.path`, so `from app.main import create_app` works in tests.
+- **pytest** `pythonpath = ["."]`: puts `fastapi_backend/` on `sys.path`, so `from app.main import create_app` works in tests.
 - `**--strict-markers --strict-config**`: a typo in a marker name or a config key becomes an error rather than being silently ignored.
 
 Sync once more (adding config sections changes nothing in the lockfile, but this confirms the file still parses):
@@ -1365,20 +1365,20 @@ Open DevTools → Network, reload, and click the `healthz` request. In the respo
 
 1. Stop the API. In `fastapi_backend/.env`, change the origin to a port you don't use:
    ```dotenv
-    CORS_ORIGINS=["http://localhost:3001"]
+     CORS_ORIGINS=["http://localhost:3001"]
    ```
 2. Restart the API and reload http://localhost:3000. The page shows **"API unreachable: Failed to fetch"**. The DevTools console says something like:
    ```text
-    Access to fetch at 'http://localhost:8000/healthz' from origin 'http://localhost:3000'
-    has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present...
+     Access to fetch at 'http://localhost:8000/healthz' from origin 'http://localhost:3000'
+     has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present...
    ```
 3. Look at the Network tab: the request **was sent** and the server **returned 200**. Check the API logs too: `GET /healthz 200`. The browser received the response and refused to hand it to your JavaScript.
 4. Now use curl, which ignores CORS:
    ```bash
-    curl -i -H "Origin: http://localhost:3000" http://localhost:8000/healthz
+     curl -i -H "Origin: http://localhost:3000" http://localhost:8000/healthz
    ```
 
-    You get `200` and the full JSON body, just without an `access-control-allow-origin` header. curl doesn't care.
+     You get `200` and the full JSON body, just without an `access-control-allow-origin` header. curl doesn't care.
 5. **Conclusion for your notes:** CORS protects *users' browsers* from pages on other sites reading responses with the user's cookies. It does **not** protect your API from scripts, curl or other servers. Authentication (M2) and authorisation (M3) do that.
 6. Restore `CORS_ORIGINS=["http://localhost:3000"]` and restart. The page shows "API healthy" again. Your `tests/test_cors.py` encodes exactly this behaviour.
 
@@ -1389,16 +1389,16 @@ Open DevTools → Network, reload, and click the `healthz` request. In the respo
 1. In `fastapi_backend/app/api/health.py`, rename the field `status` → `state` in `HealthResponse`, and `status="ok"` → `state="ok"` in `healthz()`.
 2. Regenerate the contract (from the repo root):
    ```bash
-    (cd fastapi_backend && uv run python -m commands.generate_openapi)
-    (cd nextjs-frontend && pnpm generate:api && pnpm typecheck)
+     (cd fastapi_backend && uv run python -m commands.generate_openapi)
+     (cd nextjs-frontend && pnpm generate:api && pnpm typecheck)
    ```
 3. `tsc` fails:
    ```text
-    components/api-status.tsx(22,19): error TS2339: Property 'status' does not exist on type
-    '{ state: "ok"; service: string; version: string; environment: string; }'.
+     components/api-status.tsx(22,19): error TS2339: Property 'status' does not exist on type
+     '{ state: "ok"; service: string; version: string; environment: string; }'.
    ```
 
-    `pnpm build` fails the same way.
+     `pnpm build` fails the same way.
 4. Run `git diff nextjs-frontend/openapi.json`. The API change is visible as a reviewable diff. That's the point of committing the schema.
 5. Revert the rename (`git checkout fastapi_backend/app/api/health.py`), regenerate both files again, and confirm `pnpm typecheck` passes.
 
@@ -1905,6 +1905,7 @@ Open http://localhost:3000. You should see "API healthy".
 | Tag | Milestone |
 | --- | --- |
 | `m0` | Toolchain and walking skeleton |
+
 ```
 
 **Fresh-clone test (important).** Prove the README works on a clean checkout:
