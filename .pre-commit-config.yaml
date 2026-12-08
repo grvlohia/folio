@@ -1,0 +1,71 @@
+# Runs on `git commit`. Run on every file with: cd fastapi_backend && uv run pre-commit run --all-files
+# Local hooks call the same tool versions as uv.lock / pnpm-lock.yaml, so the hook and CI never disagree.
+fail_fast: false
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: ["--allow-multiple-documents"] # pnpm-lock.yaml is multi-document
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      # ---------- backend ----------
+      - id: ruff-check
+        name: ruff check (backend)
+        entry: uv run --directory fastapi_backend ruff check --fix .
+        language: system
+        files: ^fastapi_backend/.*\.py$
+        pass_filenames: false
+
+      - id: ruff-format
+        name: ruff format (backend)
+        entry: uv run --directory fastapi_backend ruff format .
+        language: system
+        files: ^fastapi_backend/.*\.py$
+        pass_filenames: false
+
+      - id: mypy
+        name: mypy strict (backend)
+        entry: uv run --directory fastapi_backend mypy
+        language: system
+        files: ^fastapi_backend/.*\.py$
+        pass_filenames: false
+
+      # ---------- API contract ----------
+      - id: openapi-contract
+        name: regenerate openapi.json + TS types
+        entry: make openapi
+        language: system
+        files: ^fastapi_backend/(app|commands)/.*\.py$|^fastapi_backend/pyproject\.toml$
+        pass_filenames: false
+
+      # ---------- frontend ----------
+      - id: frontend-lint
+        name: eslint (frontend)
+        entry: pnpm --dir nextjs-frontend lint
+        language: system
+        files: ^nextjs-frontend/.*\.(ts|tsx|js|mjs)$
+        pass_filenames: false
+
+      - id: frontend-format
+        name: prettier (frontend)
+        entry: pnpm --dir nextjs-frontend format
+        language: system
+        files: ^nextjs-frontend/
+        pass_filenames: false
+
+      - id: frontend-typecheck
+        name: tsc (frontend)
+        entry: pnpm --dir nextjs-frontend typecheck
+        language: system
+        files: ^nextjs-frontend/.*\.(ts|tsx)$|^nextjs-frontend/openapi\.json$
+        pass_filenames: false
