@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push: # every push to every branch (the plan's rule); PRs show these checks too
+  workflow_dispatch: # lets you re-run it by hand from the Actions tab
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true # a new push cancels the older run on the same branch
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  backend:
+    name: Backend · ruff, mypy, pytest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fastapi_backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: fastapi_backend
+          enable-cache: true
+          cache-dependency-glob: fastapi_backend/uv.lock
+
+      - name: Install dependencies (Python from .python-version)
+        run: uv sync --locked
+
+      - name: Ruff lint
+        run: uv run ruff check --output-format=github .
+
+      - name: Ruff format
+        run: uv run ruff format --check .
+
+      - name: Mypy (strict)
+        run: uv run mypy
+
+      - name: Pytest
+        run: uv run pytest
+
+  frontend:
+    name: Frontend · eslint, prettier, tsc, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextjs-frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pnpm (version from package.json "packageManager")
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: nextjs-frontend/package.json
+
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: nextjs-frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: nextjs-frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: ESLint
+        run: pnpm lint
+
+      - name: Prettier
+        run: pnpm format:check
+
+      - name: TypeScript
+        run: pnpm typecheck
+
+      - name: Next.js build
+        run: pnpm build
+
+  contract:
+    name: API contract · openapi.json ↔ TS types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: fastapi_backend
+          enable-cache: true
+          cache-dependency-glob: fastapi_backend/uv.lock
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: nextjs-frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: nextjs-frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: nextjs-frontend/pnpm-lock.yaml
+
+      - name: Install backend deps
+        working-directory: fastapi_backend
+        run: uv sync --locked
+
+      - name: Install frontend deps
+        working-directory: nextjs-frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate openapi.json and schema.d.ts from the Python code
+        run: make openapi
+
+      - name: Fail if the committed contract is stale
+        run: |
+          if ! git diff --exit-code -- nextjs-frontend/openapi.json nextjs-frontend/lib/api/schema.d.ts; then
+            echo "::error::The API contract is out of date. Run 'make openapi' and commit the result."
+            exit 1
+          fi
+
+      - name: Frontend still type-checks against the regenerated contract
+        working-directory: nextjs-frontend
+        run: pnpm typecheck
