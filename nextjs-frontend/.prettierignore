@@ -1,0 +1,6 @@
+.next
+node_modules
+pnpm-lock.yaml
+# Generated files: their generators own the formatting.
+openapi.json
+lib/api/schema.d.ts
