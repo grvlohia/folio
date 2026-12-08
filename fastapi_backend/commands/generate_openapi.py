@@ -13,11 +13,12 @@ from app.main import create_app
 
 DEFAULT_OUTPUT = Path(__file__).resolve().parents[2] / "nextjs-frontend" / "openapi.json"
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
-    
+
     schema = create_app().openapi()
     output: Path = args.output
     output.parent.mkdir(parents=True, exist_ok=True)
