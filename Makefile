@@ -23,6 +23,18 @@ install-frontend: ## Install frontend deps
 install-hooks: ## Install the pre-commit git hook
 	cd $(BACKEND_DIR) && uv run pre-commit install
 
+# ---------- migrations ----------
+.PHONY: migrate migration downgrade
+migrate: ## Apply all migrations (alembic upgrade head)
+	cd $(BACKEND_DIR) && uv run alembic upgrade head
+
+migration: ## Autogenerate a migration: make migration m="add documents"
+	@test -n "$(m)" || (echo 'usage: make migration m="what changed"' && exit 1)
+	cd $(BACKEND_DIR) && uv run alembic revision --autogenerate -m "$(m)"
+
+downgrade: ## Undo the most recent migration
+	cd $(BACKEND_DIR) && uv run alembic downgrade -1
+
 # ---------- local infrastructure (docker compose) ----------
 .PHONY: up down db-reset psql
 up: ## Start Postgres (pgvector) and Redis and wait until they are healthy
