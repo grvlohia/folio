@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
+from app.core.db import create_engine, create_sessionmaker
 from app.core.logging import configure_logging
 
 logger = logging.getLogger("folio")
@@ -16,6 +17,9 @@ logger = logging.getLogger("folio")
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     # Everything before `yield` runs once at startup (M1: DB engine, M6: embedding model).
+    engine = create_engine(settings)
+    app.state.engine = engine
+    app.state.sessionmaker = create_sessionmaker(engine)
     logger.info(
         "startup: %s %s (%s)", settings.app_name, settings.app_version, settings.environment
     )
@@ -39,7 +43,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # If a caller passed its own Settings (tests do), make every Depends(get_settings)
     # resolve to that same object instead of the cached global one.
-    app.dependency_overrides[get_settings] = lambda: settings
+    # `async def`, not a lambda: FastAPI runs sync dependencies in the threadpool (M1 lab).
+    async def _settings_override() -> Settings:
+        return settings
+
+    app.dependency_overrides[get_settings] = _settings_override
 
     app.add_middleware(
         CORSMiddleware,

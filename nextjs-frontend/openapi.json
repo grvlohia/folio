@@ -33,11 +33,21 @@
           "health"
         ],
         "summary": "Readyz",
-        "description": "Readiness: stub until M1 (Postgres) and M5 (Redis) add real checks.",
+        "description": "Readiness: can this process serve traffic right now? Checks Postgres (Redis in M5).",
         "operationId": "readyz_readyz_get",
         "responses": {
           "200": {
             "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -93,7 +103,11 @@
           },
           "checks": {
             "additionalProperties": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "ok",
+                "error"
+              ]
             },
             "type": "object",
             "title": "Checks"

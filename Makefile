@@ -23,6 +23,22 @@ install-frontend: ## Install frontend deps
 install-hooks: ## Install the pre-commit git hook
 	cd $(BACKEND_DIR) && uv run pre-commit install
 
+# ---------- local infrastructure (docker compose) ----------
+.PHONY: up down db-reset psql
+up: ## Start Postgres (pgvector) and Redis and wait until they are healthy
+	docker compose up -d --wait
+
+down: ## Stop the containers (the database volume is kept)
+	docker compose down
+
+db-reset: ## Delete the database volume, start fresh and run every migration
+	docker compose down -v
+	docker compose up -d --wait
+	$(MAKE) migrate
+
+psql: ## Open psql inside the Postgres container
+	docker compose exec postgres psql -U folio -d folio
+
 # ---------- dev servers ----------
 .PHONY: dev dev-backend dev-frontend
 dev: ## Run API and web together (Ctrl-C stops both)

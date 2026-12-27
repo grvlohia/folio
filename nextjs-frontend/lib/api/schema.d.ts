@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Readyz
-         * @description Readiness: stub until M1 (Postgres) and M5 (Redis) add real checks.
+         * @description Readiness: can this process serve traffic right now? Checks Postgres (Redis in M5).
          */
         get: operations["readyz_readyz_get"];
         put?: never;
@@ -71,7 +71,7 @@ export interface components {
             status: "ready" | "not_ready";
             /** Checks */
             checks: {
-                [key: string]: string;
+                [key: string]: "ok" | "error";
             };
         };
     };
@@ -114,6 +114,15 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
