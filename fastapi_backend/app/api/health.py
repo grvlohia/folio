@@ -56,4 +56,5 @@ async def readyz(engine: EngineDep, response: Response) -> ReadinessResponse:
 
     if all(result == "ok" for result in checks.values()):
         return ReadinessResponse(status="ready", checks=checks)
+    response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return ReadinessResponse(status="not_ready", checks=checks)

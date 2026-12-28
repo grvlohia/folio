@@ -89,4 +89,4 @@ typecheck: ## mypy (strict) + tsc
 test: ## Run backend tests
 	cd $(BACKEND_DIR) && uv run pytest
 
-check: lint typecheck test ## Everything CI runs, locally
+check: lint format typecheck test ## Everything CI runs, locally

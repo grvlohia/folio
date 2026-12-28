@@ -427,19 +427,19 @@ This file packs most of M1's SQLAlchemy ideas. Take them one at a time.
 
 **Pool settings.** `pool_size=5` connections stay open; `max_overflow=10` more may open under load and close afterwards, so at most 15 per API process. That matters later: RDS has a connection limit, and every ECS task has its own pool. `pool_pre_ping=True` runs a cheap check before handing out a pooled connection, so a connection Postgres closed (a restart, an idle timeout) is replaced instead of failing your request.
 
-**`expire_on_commit=False`.** By default, after `commit()` SQLAlchemy marks every loaded attribute as stale, so the next access reloads it from the database. In sync code that reload is invisible. In async code it is an implicit I/O call that cannot be awaited, so it fails with `MissingGreenlet`. Turning it off means objects keep their values after commit. You still convert to DTOs before the session closes, so nothing goes stale in practice.
+`expire_on_commit=False`**.** By default, after `commit()` SQLAlchemy marks every loaded attribute as stale, so the next access reloads it from the database. In sync code that reload is invisible. In async code it is an implicit I/O call that cannot be awaited, so it fails with `MissingGreenlet`. Turning it off means objects keep their values after commit. You still convert to DTOs before the session closes, so nothing goes stale in practice.
 
-**`eager_defaults`.** Some values are produced by Postgres, not Python: `created_at` (`server_default=func.now()`) and `updated_at` (`onupdate=func.now()`). After an INSERT, SQLAlchemy 2.x already fetches server defaults with `RETURNING`. After an UPDATE it does not: it marks `updated_at` as expired, and the next read would be a lazy load, which is `MissingGreenlet` again. I hit exactly this while testing this guide. `eager_defaults=True` adds those columns to the `RETURNING` of UPDATEs too. M1 never updates a row, but M3's tier switch will, and this saves you that debugging session. The `noqa: RUF012` silences ruff's "mutable class attribute" warning; SQLAlchemy reads this dict, nothing mutates it.
+`eager_defaults`**.** Some values are produced by Postgres, not Python: `created_at` (`server_default=func.now()`) and `updated_at` (`onupdate=func.now()`). After an INSERT, SQLAlchemy 2.x already fetches server defaults with `RETURNING`. After an UPDATE it does not: it marks `updated_at` as expired, and the next read would be a lazy load, which is `MissingGreenlet` again. I hit exactly this while testing this guide. `eager_defaults=True` adds those columns to the `RETURNING` of UPDATEs too. M1 never updates a row, but M3's tier switch will, and this saves you that debugging session. The `noqa: RUF012` silences ruff's "mutable class attribute" warning; SQLAlchemy reads this dict, nothing mutates it.
 
-**`default=uuid.uuid4` runs at flush, not at construction.** `Tenant(name="Acme").id` is `None` until the INSERT is sent. You'll see why that matters in step 18.
+`default=uuid.uuid4` **runs at flush, not at construction.** `Tenant(name="Acme").id` is `None` until the INSERT is sent. You'll see why that matters in step 18.
 
 **Why UUID primary keys.** Integer ids are guessable and leak counts ("tenant 42 means 41 others exist"). M3's cross-tenant test also relies on ids that can't be enumerated. Python 3.14 adds `uuid.uuid7()` (time-ordered, friendlier to B-tree indexes); on 3.13, `uuid4` is fine at Folio's size.
 
-**`timezone=True`.** Maps to Postgres `timestamptz`. Store instants in UTC and let the frontend format them for the user. Naive timestamps are a classic source of off-by-hours bugs.
+`timezone=True`**.** Maps to Postgres `timestamptz`. Store instants in UTC and let the frontend format them for the user. Naive timestamps are a classic source of off-by-hours bugs.
 
 **The naming convention.** Without it, Postgres invents constraint names like `users_email_key`, and a later migration that drops the constraint must guess the name. With it, every name is predictable: `uq_users_email`, `fk_users_tenant_id_tenants`, `ck_users_role`. Set it before your first migration; renaming constraints later needs its own migration.
 
-**`Mapped[...]` and `mapped_column`.** SQLAlchemy 2.0-style typing. `Mapped[str]` means `NOT NULL`, `Mapped[str | None]` means nullable, and mypy understands both with no plugin.
+`Mapped[...]` **and** `mapped_column`**.** SQLAlchemy 2.0-style typing. `Mapped[str]` means `NOT NULL`, `Mapped[str | None]` means nullable, and mypy understands both with no plugin.
 
 ### Step 7 — The lifespan creates and disposes the engine: `app/main.py`
 
@@ -519,7 +519,7 @@ What changed and why:
 - **The engine is created in the lifespan, not at import time.** `create_app()` runs when `commands/generate_openapi.py` exports the schema, and when tests build apps that never touch the database. Neither should need a running Postgres. `create_async_engine` doesn't connect yet anyway (the first connection opens on first use), but keeping it in the lifespan keeps the rule simple: process-wide resources are created before `yield` and destroyed after it.
 - `**app.state.engine` and `app.state.sessionmaker`**: the plan's choice. Dependencies read them through `request.app.state` (step 8).
 - `**await engine.dispose()**` closes every pooled connection on shutdown. Without it, Postgres sees connections vanish when the process dies and logs `unexpected EOF on client connection`. In M9 this is part of graceful shutdown on `SIGTERM`.
-- **The settings override is now an `async def`.** M0 used `lambda: settings`. That works, but a lambda is a *sync* callable, and FastAPI runs every sync dependency in the threadpool. Part F shows why that matters: when the threadpool is full, even `async def` routes that depend on settings have to wait for a free thread. Keep this in mind; the lab makes it concrete.
+- **The settings override is now an** `async def`**.** M0 used `lambda: settings`. That works, but a lambda is a *sync* callable, and FastAPI runs every sync dependency in the threadpool. Part F shows why that matters: when the threadpool is full, even `async def` routes that depend on settings have to wait for a free thread. Keep this in mind; the lab makes it concrete.
 
 The startup does not check that Postgres is reachable, on purpose. If the database is down, the process should still start, answer `/healthz` and report `not_ready` on `/readyz`. Crashing on startup would put ECS into a restart loop for a problem that restarting can't fix.
 
@@ -563,13 +563,13 @@ SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
 
 This is "dependency injection with `yield`", the plan's headline topic for M1:
 
-- **Code before `yield` is setup, code after is teardown.** FastAPI calls `get_session`, injects the yielded session into the route, and resumes the generator when the route is done.
+- **Code before** `yield` **is setup, code after is teardown.** FastAPI calls `get_session`, injects the yielded session into the route, and resumes the generator when the route is done.
 - **Commit or roll back in one place.** If the route returns normally, the generator resumes after `yield` and commits. If the route raises (an `HTTPException` included), the exception is thrown *into* the generator at the `yield`, the `except` rolls back, and `raise` passes it on so FastAPI can still turn it into a response. Repositories and services never call `commit()`; they `flush()` when they need the database to do something now (step 18).
 - `**async with sessionmaker() as session**` closes the session, returning its connection to the pool, however the block exits.
-- **Why `async def get_engine`?** Same reason as the settings override in step 7: a sync `def` dependency would cost a threadpool round-trip for a one-line attribute read.
+- **Why** `async def get_engine`**?** Same reason as the settings override in step 7: a sync `def` dependency would cost a threadpool round-trip for a one-line attribute read.
 - **Typed locals** (`engine: AsyncEngine = request.app.state.engine`): `app.state` is untyped, so its attributes are `Any`. Annotating the local gives mypy, and you, a real type from there on.
 
-**`scope="function"` is the subtle part.** FastAPI 0.121 added a `scope` to dependencies with `yield`:
+`scope="function"` **is the subtle part.** FastAPI 0.121 added a `scope` to dependencies with `yield`:
 
 | `scope` | When the code after `yield` runs | Consequence for `commit()` |
 | --- | --- | --- |
@@ -796,7 +796,7 @@ Decisions worth understanding:
 - `**tenant_id` with `ondelete="CASCADE"` and `index=True`**: deleting a tenant deletes its users in the database, and "all users of tenant X" (every M3 query) uses the index. Postgres does **not** index foreign keys automatically, unlike MySQL.
 - `**email` is globally unique**, not unique per tenant: M2 logs in with `OAuth2PasswordRequestForm`, which sends only a username and a password. To find the user, the email alone must identify them.
 - `**String(320)**`: the maximum length of an email address.
-- **Enums as `VARCHAR` + `CHECK`, not Postgres native `ENUM` types.** `native_enum=False` stores `role` as `varchar(20)`; `create_constraint=True` adds `CHECK (role IN ('admin','member'))`. Native enums have two traps:
+- **Enums as** `VARCHAR` **+** `CHECK`**, not Postgres native** `ENUM` **types.** `native_enum=False` stores `role` as `varchar(20)`; `create_constraint=True` adds `CHECK (role IN ('admin','member'))`. Native enums have two traps:
   1. Adding a value needs `ALTER TYPE ... ADD VALUE`, which autogenerate doesn't write for you.
   2. Alembic's autogenerated downgrade drops the table but **not** the type. I tested this: after `downgrade base`, `\dT` still lists `role` and `tier`, and the next `upgrade head` fails with `type "role" already exists`. That breaks this milestone's first "Done when" check.
 
@@ -804,7 +804,7 @@ Decisions worth understanding:
 - `**values_callable**`: by default SQLAlchemy stores an enum's *names* (`"ADMIN"`). This makes it store the *values* (`"admin"`), which is what the API returns and what you'll read in `psql`.
 - `**StrEnum**` (Python 3.11+): `Role.ADMIN == "admin"` is `True`, it serialises as `"admin"` in JSON, and FastAPI shows it in OpenAPI as `enum: ["admin", "member"]`. The TypeScript type becomes `"admin" | "member"`.
 - **Role and tier live on the user**, as the plan specifies (they go into the JWT in M2). M3 lets an admin switch tiers.
-- **No `relationship()`** between `Tenant` and `User` yet. With async sessions, lazy-loaded relationships fail at runtime (`MissingGreenlet`). When you add one later, add it with `lazy="raise"` so a forgotten eager load fails loudly in tests, not quietly in production.
+- **No** `relationship()` between `Tenant` and `User` yet. With async sessions, lazy-loaded relationships fail at runtime (`MissingGreenlet`). When you add one later, add it with `lazy="raise"` so a forgotten eager load fails loudly in tests, not quietly in production.
 
 ### Step 13 — The model registry: `app/models.py`
 
@@ -1165,7 +1165,7 @@ class TenantRepository:
         return await self.session.get(Tenant, tenant_id)
 ```
 
-**`flush()` vs `commit()`.** `session.add()` only puts the object in the unit of work; nothing has been sent to Postgres yet. `flush()` sends the pending INSERT inside the current transaction, which runs the Python-side defaults (`id`), fetches the server-side ones (`created_at`) through `RETURNING`, and surfaces constraint errors *now*. `commit()` makes the transaction permanent, and only `get_session` calls it. So a service can add a tenant and its first admin in one request and they commit or roll back together.
+`flush()` **vs** `commit()`**.** `session.add()` only puts the object in the unit of work; nothing has been sent to Postgres yet. `flush()` sends the pending INSERT inside the current transaction, which runs the Python-side defaults (`id`), fetches the server-side ones (`created_at`) through `RETURNING`, and surfaces constraint errors *now*. `commit()` makes the transaction permanent, and only `get_session` calls it. So a service can add a tenant and its first admin in one request and they commit or roll back together.
 
 `session.get(Model, pk)` looks in the session's identity map first and only queries if the object isn't already loaded.
 
@@ -1509,7 +1509,7 @@ The hash string records its own algorithm and parameters (`argon2id`, 64 MiB mem
 
 **Watch the SQL.** Set `DATABASE_ECHO=true` in `.env`, restart, and repeat the user `POST`. In the log you'll see `BEGIN (implicit)`, the `SELECT` for the tenant, the `INSERT INTO users ... RETURNING users.created_at, users.updated_at`, and `COMMIT`. Every statement in one transaction, committed by `get_session`. Set it back to `false`.
 
-**Try on purpose: why `flush()`.** In `TenantRepository.add`, comment out `await self.session.flush()` and create a tenant. You get a 500, and the log shows:
+**Try on purpose: why** `flush()`**.** In `TenantRepository.add`, comment out `await self.session.flush()` and create a tenant. You get a 500, and the log shows:
 
 ```text
 pydantic_core._pydantic_core.ValidationError: 2 validation errors for TenantRead
@@ -1610,11 +1610,11 @@ database_url  (session scope)  start pgvector container → alembic upgrade head
                └── client      httpx AsyncClient over ASGITransport, in memory, no network
 ```
 
-- **`scope="session"`**: the container starts once per `pytest` run (about 2 s with the image cached), not per test. The first run also pulls the image.
-- **Migrations, not `Base.metadata.create_all()`.** `create_all` would build the tables from the models and skip your migration (and the `vector` extension). Running `alembic upgrade head` tests the migrations on every run.
+- `scope="session"`: the container starts once per `pytest` run (about 2 s with the image cached), not per test. The first run also pulls the image.
+- **Migrations, not** `Base.metadata.create_all()`**.** `create_all` would build the tables from the models and skip your migration (and the `vector` extension). Running `alembic upgrade head` tests the migrations on every run.
 - **The fixture is sync on purpose.** `command.upgrade` runs `env.py`, which calls `asyncio.run()`. That is not allowed inside a running event loop, and anyio runs async fixtures inside one.
 - `**driver="asyncpg"**` makes `get_connection_url()` return `postgresql+asyncpg://test:test@localhost:<random port>/test`. The random host port means tests never collide with your compose Postgres on 5432.
-- **`LifespanManager`**: M0's note said "`ASGITransport` doesn't run the lifespan". Now the lifespan creates the engine, so tests need it to run. `asgi-lifespan` sends the ASGI startup and shutdown events around the test. Tests now use the **real** `lifespan`, `get_session` and engine, not overrides.
+- `LifespanManager`: M0's note said "`ASGITransport` doesn't run the lifespan". Now the lifespan creates the engine, so tests need it to run. `asgi-lifespan` sends the ASGI startup and shutdown events around the test. Tests now use the **real** `lifespan`, `get_session` and engine, not overrides.
 - **TRUNCATE after each test** gives every test an empty database. It's simple and obviously correct, but it costs a few milliseconds per test and doesn't work if tests ever run in parallel against one database. M2 replaces it with "each test runs inside a transaction that is rolled back", the plan's per-test rollback.
 - `**testcontainers.community.postgres**` is the current import path in testcontainers 4.15. Older tutorials use `testcontainers.postgres`, which still works but warns that it is deprecated.
 
@@ -1867,7 +1867,7 @@ async def test_get_user_by_id(client: AsyncClient, tenant_id: str) -> None:
     assert response.json() == created.json()
 ```
 
-> **Use `example.com`-style domains in test emails.** My first draft used `a@acme.test`, and the API returned `422`: `email-validator` rejects special-use domains such as `.test`, `.local` and `.localhost` by default. `.example` and `example.com` are reserved for documentation and accepted.
+> **Use** `example.com`**-style domains in test emails.** My first draft used `a@acme.test`, and the API returned `422`: `email-validator` rejects special-use domains such as `.test`, `.local` and `.localhost` by default. `.example` and `example.com` are reserved for documentation and accepted.
 
 `test_list_users_only_returns_that_tenants_users` is a preview of M3's cross-tenant test. Here it checks a query filter; in M3 it becomes a security boundary.
 
@@ -2056,13 +2056,13 @@ Create `docs/milestones/m1-async-lab.md` with your own table and your explanatio
 
 ### Step 27 — Explain the three numbers (second "Done when")
 
-One Uvicorn process has **one event loop** (one thread running all `async def` code, switching between tasks only at `await`) and **one threadpool** of 40 threads (AnyIO's default `CapacityLimiter(40)`), where FastAPI runs every plain `def` endpoint *and every plain `def` dependency*.
+One Uvicorn process has **one event loop** (one thread running all `async def` code, switching between tasks only at `await`) and **one threadpool** of 40 threads (AnyIO's default `CapacityLimiter(40)`), where FastAPI runs every plain `def` endpoint *and every plain* `def` *dependency*.
 
-**1. `async-awaiting`, 2 s: the non-blocking await.** `await asyncio.sleep(2)` hands control back to the event loop, which registers a timer and moves on to the next request. All 50 handlers are "sleeping" at the same time and all wake about 2 s later. Waiting costs nothing. This is how asyncpg queries, httpx calls and LLM streams behave: every `await` on I/O is a chance for other requests to run.
+**1.** `async-awaiting`**, 2 s: the non-blocking await.** `await asyncio.sleep(2)` hands control back to the event loop, which registers a timer and moves on to the next request. All 50 handlers are "sleeping" at the same time and all wake about 2 s later. Waiting costs nothing. This is how asyncpg queries, httpx calls and LLM streams behave: every `await` on I/O is a chance for other requests to run.
 
-**2. `sync-threadpool`, 4 s: the threadpool of 40.** FastAPI sees a plain `def` and runs it with `anyio.to_thread.run_sync`, which takes one of 40 tokens. The first 40 requests get a thread and finish at about 2 s. The other 10 queue for a token, start when the first batch releases theirs, and finish at about 4 s. The loop itself stays free, which is why `/healthz` answered instantly. Plain `def` is safe for blocking code, but concurrency is capped at 40 per process.
+**2.** `sync-threadpool`**, 4 s: the threadpool of 40.** FastAPI sees a plain `def` and runs it with `anyio.to_thread.run_sync`, which takes one of 40 tokens. The first 40 requests get a thread and finish at about 2 s. The other 10 queue for a token, start when the first batch releases theirs, and finish at about 4 s. The loop itself stays free, which is why `/healthz` answered instantly. Plain `def` is safe for blocking code, but concurrency is capped at 40 per process.
 
-**3. `async-blocking`, 100 s: the blocked loop.** `time.sleep(2)` inside `async def` never yields. The event loop thread is stuck for 2 s, can't accept, read or answer anything else, then runs the next queued handler, which blocks again. 50 × 2 s = 100 s, and the slowest client waited the whole time. `/healthz`, which does nothing, waited ~9 s because it was queued behind blocking requests. On ECS (M10) this is the bug that makes health checks fail and containers restart under load. One blocking call in `async def` stalls **every** request on that process.
+**3.** `async-blocking`**, 100 s: the blocked loop.** `time.sleep(2)` inside `async def` never yields. The event loop thread is stuck for 2 s, can't accept, read or answer anything else, then runs the next queued handler, which blocks again. 50 × 2 s = 100 s, and the slowest client waited the whole time. `/healthz`, which does nothing, waited ~9 s because it was queued behind blocking requests. On ECS (M10) this is the bug that makes health checks fail and containers restart under load. One blocking call in `async def` stalls **every** request on that process.
 
 **The rule:**
 
@@ -2081,7 +2081,7 @@ One Uvicorn process has **one event loop** (one thread running all `async def` c
 
 Run `oha -n 50 -c 50 --no-tui http://localhost:8000/lab/sync-threadpool` and, while it runs, `curl -s -o /dev/null -w 'healthz: %{time_total}s\n' localhost:8000/healthz`. `/healthz` is an `async def` that does nothing, yet it now takes **~1.6 s**. I measured 1.62 s with the lambda and 0.002 s with the `async def` override. The lambda is a *sync dependency*, so FastAPI sends it to the threadpool, which is full of sleeping lab requests. `/healthz` waits for a thread just to read a cached object. Revert the change.
 
-The lesson for the rest of Folio: **make trivial dependencies `async def`**, so a saturated threadpool can't stall routes that never needed a thread.
+The lesson for the rest of Folio: **make trivial dependencies** `async def`, so a saturated threadpool can't stall routes that never needed a thread.
 
 ---
 
@@ -2130,14 +2130,14 @@ gh run watch
 
 The plan asks for a five-line ADR each time you choose between two options. M1 made two real choices. Write them in your own words, using the template in `docs/adr/`.
 
-**`docs/adr/0003-store-enums-as-varchar-with-check.md`**
+`docs/adr/0003-store-enums-as-varchar-with-check.md`
 
 - **Context:** `role` and `tier` have fixed values. Options: Postgres native `ENUM` types, or `VARCHAR` + `CHECK` (`native_enum=False, create_constraint=True`).
 - **Decision:** VARCHAR + CHECK, with values (not names) stored via `values_callable`.
 - **Consequences:** downgrades clean up fully (native types survived `downgrade base` and broke the next upgrade, which I reproduced in step 17). Adding a value is an ordinary constraint change in a migration. Costs a few bytes per row.
 - **Revisit when:** a value set gets large, or another system reads the database and benefits from a real type.
 
-**`docs/adr/0004-test-against-real-postgres-with-testcontainers.md`**
+`docs/adr/0004-test-against-real-postgres-with-testcontainers.md`
 
 - **Context:** tests need a database. Options: SQLite in memory, the compose Postgres, a CI `services:` container, or testcontainers.
 - **Decision:** testcontainers with the same `pgvector/pgvector:pg17` image as compose, one container per test session, migrated with Alembic, tables truncated after each test.
@@ -2150,7 +2150,7 @@ Optional third ADR, if you want the practice: **UUID primary keys** (uuid4 now, 
 
 Add the database workflow to the root `README.md`, under "Quick start":
 
-````markdown
+```markdown
 ## Quick start
 
 ```bash
@@ -2174,7 +2174,7 @@ make dev
 | `make psql` | psql shell in the container |
 
 Tests start their own Postgres with testcontainers; Docker must be running.
-````
+```
 
 Also add M1 to the README's milestone list, with a link to `docs/milestones/m1-async-lab.md`.
 
