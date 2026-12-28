@@ -22,4 +22,6 @@ uv, Node 24 (see `nextjs-frontend/.nvmrc`), pnpm, GNU make.
 make install                                   # uv sync + pnpm install + git hooks
 cp fastapi_backend/.env.example fastapi_backend/.env
 cp nextjs-frontend/.env.example nextjs-frontend/.env.local
+make up                                        # Postgres (pgvector) + Redis in Docker
+make migrate                                   # alembic upgrade head
 make dev

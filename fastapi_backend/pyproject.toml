@@ -3,18 +3,24 @@ name = "folio-api"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi[standard]>=0.165.2",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
 ]
 
 [dependency-groups]
 dev = [
     "anyio>=4.16.0",
+    "asgi-lifespan>=2.1.0",
     "httpx>=0.29.0",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "testcontainers[postgres]>=4.15.0",
 ]
 
 [tool.uv]
@@ -42,6 +48,8 @@ select = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "commands"]
+# The local alembic/ folder would otherwise make ruff treat the alembic package as ours.
+known-third-party = ["alembic"]
 
 [tool.mypy]
 python_version = "3.13"

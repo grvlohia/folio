@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,15 @@ class Settings(BaseSettings):
 
     # Set to an empty string to hide /docs, /redoc and /openapi.json
     openapi_url: str = "/openapi.json"
+
+    # SecretStr hides the password in repr() and logs; call .get_secret_value() to use it.
+    database_url: SecretStr = SecretStr("postgresql+asyncpg://folio:folio@localhost:5432/folio")
+    database_echo: bool = True  # log every SQL statement
+    database_pool_size: int = 5
+    database_max_overflow: int = 10
+
+    # --- Async physics lab ---
+    enable_lab: bool = False
 
 
 @lru_cache
