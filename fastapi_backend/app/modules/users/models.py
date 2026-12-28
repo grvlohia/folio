@@ -39,4 +39,3 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     hashed_password: Mapped[str] = mapped_column(String(255))
     role: Mapped[Role] = mapped_column(_enum_column(Role, "role"), default=Role.MEMBER)
     tier: Mapped[Tier] = mapped_column(_enum_column(Tier, "tier"), default=Tier.FREE)
-    username: Mapped[str] = mapped_column(String(255))
