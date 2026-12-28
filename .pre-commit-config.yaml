@@ -40,6 +40,13 @@ repos:
         files: ^fastapi_backend/.*\.py$
         pass_filenames: false
 
+      - id: backend-tests
+        name: pytest (backend, needs Docker running)
+        entry: make test
+        language: system
+        files: ^fastapi_backend/(.*\.py|alembic\.ini|pyproject\.toml|uv\.lock)$
+        pass_filenames: false
+
       # ---------- API contract ----------
       - id: openapi-contract
         name: regenerate openapi.json + TS types
