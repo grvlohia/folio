@@ -25,3 +25,4 @@ cp nextjs-frontend/.env.example nextjs-frontend/.env.local
 make up                                        # Postgres (pgvector) + Redis in Docker
 make migrate                                   # alembic upgrade head
 make dev
+```

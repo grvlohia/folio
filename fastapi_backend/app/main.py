@@ -25,8 +25,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
 
     yield
-    # Everything after `yield` runs once at shutdown (M1: engine.dispose()).
-    logger.info("shutdown: %s", settings.app_name)
+    # --- shutdown ---
+    await engine.dispose()
+    logger.info("shutdown: %s (database pool closed)", settings.app_name)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

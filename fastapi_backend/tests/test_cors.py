@@ -8,9 +8,12 @@ BLOCKED = "http://evil.example"
 
 
 async def test_allowed_origin_gets_cors_header(client: AsyncClient) -> None:
-    response = await client.get("/healtz", headers={"Origin": ALLOWED})
+    response = await client.get("/healthz", headers={"Origin": ALLOWED})
 
+    assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == ALLOWED
+    # Without this header the browser drops the refresh cookie on cross-origin calls.
+    assert response.headers["access-control-allow-credentials"] == "true"
 
 
 async def test_other_origin_still_gets_a_response_but_no_cors_header(client: AsyncClient) -> None:

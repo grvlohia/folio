@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     # SecretStr hides the password in repr() and logs; call .get_secret_value() to use it.
     database_url: SecretStr = SecretStr("postgresql+asyncpg://folio:folio@localhost:5432/folio")
-    database_echo: bool = True  # log every SQL statement
+    database_echo: bool = False  # log every SQL statement
     database_pool_size: int = 5
     database_max_overflow: int = 10
 
